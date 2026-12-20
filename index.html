@@ -2688,7 +2688,7 @@ function startLobbyPresence(){
 //# sourceURL=overlimit/systems/presence.js
 
 (()=>{
- const version='v0.1.0',revision='1797780418205',discord='https://discord.gg/6SWjHypDRc';
+ const version='v0.1.0',revision='1797781559530',discord='https://discord.gg/6SWjHypDRc';
  const html=`<article class="ol-news">
  <style>
  article.ol-news{font:15px/1.65 "Microsoft JhengHei",sans-serif;text-align:left;color:#e3ebf7}
@@ -2710,13 +2710,11 @@ function startLobbyPresence(){
  @media(max-width:600px){.ol-news .news-block{padding:14px}.ol-news .news-line{display:block}.ol-news .news-line b{display:block}}
  </style>
  <div class="news-block">
- <div class="news-head"><b>更新公告</b><small>12/20　·　第五次更新</small></div>
- <h2 class="news-topic">雷霆祭壇射程提升與滑鼠雙鍵操作修正</h2>
- <div class="news-gift"><strong>更新補償　50,000 金幣 ＋ 50 超限點</strong>已有裝備存檔的玩家登入自動領取，每份存檔限一次。已領過前四次補償也能領取。</div>
- <div class="news-line"><b>雷霆祭壇</b><div>首擊索敵和命中距離延長至普攻射程的 <em>1.5 倍</em>，最低 585。雷電會延伸到目標，後續連鎖距離、傷害與頻率維持原設定。</div></div>
- <div class="news-line"><b>左鍵移動</b><div>單點怪物仍是普攻。按住左鍵走路時，游標經過怪物也能繼續移動。</div></div>
- <div class="news-line"><b>右鍵施法</b><div>按住左鍵移動時可以按右鍵施法。蓄力技能放開右鍵就會施放，不必先放開左鍵。技能冷卻與消耗不變。</div></div>
- <div class="news-line"><b>場景與計時</b><div>一般關卡地圖支援 2 倍超解析，沿用場景畫質分級。調整幀率上限的運作方式，短暫停頓後會逐步補回戰鬥時間。</div></div>
+ <div class="news-head"><b>更新公告</b><small>12/20　·　第六次更新</small></div>
+ <h2 class="news-topic">擊敗首領後，留 10 秒拾取掉落</h2>
+ <div class="news-gift"><strong>更新補償　50,000 金幣 ＋ 50 超限點</strong>已有裝備存檔的玩家登入新版自動領取，每份存檔限一次。已領過第五次補償也能領取。</div>
+ <div class="news-line"><b>通關拾取</b><div>擊敗最後一隻首領後停止刷怪。你有 <em>10 秒</em> 可以自由移動、拾取掉落，寵物也會照原規則幫忙撿。</div></div>
+ <div class="news-line"><b>立即結算</b><div>撿完可按「立即結算」，倒數結束也會自動結算。<em>未拾取的掉落不會帶走</em>，固定通關獎勵照常發放。</div></div>
  <div class="news-line"><b>更新保護</b><div>戰鬥和結算期間不會強制重新整理。離開冒險回到大廳後，才開始 30 秒更新倒數。</div></div>
  </div>
  <div class="news-block news-ops">
@@ -2827,7 +2825,7 @@ function startLobbyPresence(){
  window.addEventListener('pageshow',check);
  setInterval(check,30000);
  check();
-})(1797780418205);
+})(1797781559530);
 
 //# sourceURL=overlimit/systems/title.js
 </script>
@@ -7508,7 +7506,7 @@ window.openLobbyArcade=(name,button)=>{
     state.delta.gold+=100000;
     b.gearGold20261220=true;
    });
-   for(const reward of ['pickUpdate20261220','workshopUpdate20261220','battleSafeUpdate20261220','missionUpdate20261220','thunderUpdate20261220'])if(!saved[reward])edit((b,state,w)=>{
+   for(const reward of ['pickUpdate20261220','workshopUpdate20261220','battleSafeUpdate20261220','missionUpdate20261220','thunderUpdate20261220','pickupUpdate20261220'])if(!saved[reward])edit((b,state,w)=>{
     if(b[reward])return false;
     for(const [k,amount] of [['gold',50000],['cp',50]]){
      if(!Number.isSafeInteger(w[k]+amount)||!Number.isSafeInteger(state.delta[k]+amount))return false;
@@ -7526,7 +7524,7 @@ window.openLobbyArcade=(name,button)=>{
    if(!c||!Number.isInteger(c.id))continue;
    const card=zodiacInventory()[c.id];if(card){card.mods=c.mods||card.mods;if(saved.cardsV2)card.count++;else card.count=Math.max(1,card.count)}
   }
-  if(!edit(b=>{b.equipmentV2=true;b.thunderUpdate20261220=true;b.missionUpdate20261220=true;b.battleSafeUpdate20261220=true;b.workshopUpdate20261220=true;b.pickUpdate20261220=true;b.gearGold20261220=true;b.gear=all;if(window.zodiacCards)b.cardsV2=window.zodiacCards}))throw Error('裝備存檔更新失敗');
+  if(!edit(b=>{b.equipmentV2=true;b.pickupUpdate20261220=true;b.thunderUpdate20261220=true;b.missionUpdate20261220=true;b.battleSafeUpdate20261220=true;b.workshopUpdate20261220=true;b.pickUpdate20261220=true;b.gearGold20261220=true;b.gear=all;if(window.zodiacCards)b.cardsV2=window.zodiacCards}))throw Error('裝備存檔更新失敗');
   renderGear.state=all
  }
 
@@ -7944,4 +7942,4 @@ function openIntegratedShop(){window.enableShop();
 }
 
 //# sourceURL=overlimit/systems/ledger.js
-</script><script type="application/octet-stream" id="packed-entry">./pack/entry.json?v=1797780418205</script><script type="application/octet-stream" id="packed-combat">./pack/combat.json?v=1797780418205</script><script type="application/octet-stream" id="packed-events">./pack/events.json?v=1797780418205</script></body></html>
+</script><script type="application/octet-stream" id="packed-entry">./pack/entry.json?v=1797781559530</script><script type="application/octet-stream" id="packed-combat">./pack/combat.json?v=1797781559530</script><script type="application/octet-stream" id="packed-events">./pack/events.json?v=1797781559530</script></body></html>
