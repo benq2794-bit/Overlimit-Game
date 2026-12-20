@@ -2688,13 +2688,16 @@ function startLobbyPresence(){
 //# sourceURL=overlimit/systems/presence.js
 
 (()=>{
- const version='v0.1.0',revision='1797750924434',discord='https://discord.gg/6SWjHypDRc';
+ const version='v0.1.0',revision='1797751256920',discord='https://discord.gg/6SWjHypDRc';
  const html=`<article style="text-align:left;line-height:1.75;color:#e5eef9;font-size:16px">
  <div style="color:#a3bddb;font-size:14px;letter-spacing:2px">測試公告　${version}</div>
- <h2 style="color:#f5d89b;font-size:23px;margin:6px 0 14px">12/20 更新｜升級選牌與戰鬥調整</h2>
- <p><b>更新補償</b>　已有裝備存檔的玩家登入後可自動獲得 50,000 金幣與 50 超限點，每份存檔限一次。</p>
- <p><b>升級選牌</b>　預設立即展開。想連續戰鬥，可在 ESC → 遊戲設定 → 戰鬥改為「TAB 暫存」。按 TAB 一次即可連續選牌，稍後選擇會保留牌面與次數。</p>
- <p><b>戰鬥</b>　大招演出縮短到 1.5 秒。雷霆祭壇每秒發出三道連鎖閃電，每道傷害係數與爆裂祭壇相同。任務追蹤常駐顯示，可從戰鬥設定關閉。</p>
+ <h2 style="color:#f5d89b;font-size:23px;margin:6px 0 14px">12/20 第二次更新｜裝備比較、工坊與轉蛋用券</h2>
+ <p><b>本次更新補償</b>　已有裝備存檔的玩家登入後自動獲得 <strong style="color:#ffda92">50,000 金幣與 50 超限點</strong>，每份存檔限一次。已領過今天上一份補償的玩家也能領取。</p>
+ <p><b>背包裝備比較</b>　滑鼠移到裝備上，左側顯示換穿後的數值差異，右側保留裝備詳情。按住 Shift 查看身上裝備，按 R 切換左右戒指。</p>
+ <p><b>裝備工坊</b>　雙擊背包卷軸可帶入對應工坊，選好裝備並確認後才消耗。洗鍊可預覽升階，重鑄可查看詞綴池，裝備詳情可展開固有能力清單。</p>
+ <p><b>轉蛋券</b>　雙擊進入對應獎池，確認後才抽取。十連時若有 1～9 張券，可選擇補點、只抽剩餘張數或取消。</p>
+ <p><b>戰鬥</b>　血量改為整數。選牌時開啟「本局自動選牌」，從下一組開始代選。點波次框的「• 代選中」即可關閉。</p>
+ <p><b>黃金時刻</b>　修正本輪倍率顯示，抽選機率與派彩規則維持不變。</p>
  <p><b>大廳</b>　在線人數為估計值。進入大廳後透過 EMQX 公開服務傳送隨機識別碼統計連線，不傳送角色或存檔資料。</p>
  <p>歡迎參加測試！<strong style="color:#ffcf98">測試結束後會清除本次遊戲進度。</strong>測試期間，技能、裝備與經濟設定都可能調整。</p>
  <p>進度保存在目前裝置的瀏覽器。請使用同一個瀏覽器遊玩，避免清除網站資料。</p>
@@ -2790,7 +2793,7 @@ function startLobbyPresence(){
  window.addEventListener('pageshow',check);
  setInterval(check,30000);
  check();
-})(1797750924434);
+})(1797751256920);
 
 //# sourceURL=overlimit/systems/title.js
 </script>
@@ -7304,12 +7307,12 @@ window.openLobbyArcade=(name,button)=>{
     state.delta.gold+=100000;
     b.gearGold20261220=true;
    });
-   if(!saved.pickUpdate20261220)edit((b,state,w)=>{
-    if(b.pickUpdate20261220)return false;
+   for(const reward of ['pickUpdate20261220','workshopUpdate20261220'])if(!saved[reward])edit((b,state,w)=>{
+    if(b[reward])return false;
     for(const [k,amount] of [['gold',50000],['cp',50]]){
      if(!Number.isSafeInteger(w[k]+amount)||!Number.isSafeInteger(state.delta[k]+amount))return false;
     }
-    state.delta.gold+=50000;state.delta.cp+=50;b.pickUpdate20261220=true;
+    state.delta.gold+=50000;state.delta.cp+=50;b[reward]=true;
    });
    let changed=!!saved.counts?.[7];
    for(const st of saved.gear)for(const g of [...st.bag,...st.equipped])if(stripRetiredGear(g))changed=true;
@@ -7322,7 +7325,7 @@ window.openLobbyArcade=(name,button)=>{
    if(!c||!Number.isInteger(c.id))continue;
    const card=zodiacInventory()[c.id];if(card){card.mods=c.mods||card.mods;if(saved.cardsV2)card.count++;else card.count=Math.max(1,card.count)}
   }
-  if(!edit(b=>{b.equipmentV2=true;b.pickUpdate20261220=true;b.gearGold20261220=true;b.gear=all;if(window.zodiacCards)b.cardsV2=window.zodiacCards}))throw Error('裝備存檔更新失敗');
+  if(!edit(b=>{b.equipmentV2=true;b.workshopUpdate20261220=true;b.pickUpdate20261220=true;b.gearGold20261220=true;b.gear=all;if(window.zodiacCards)b.cardsV2=window.zodiacCards}))throw Error('裝備存檔更新失敗');
   renderGear.state=all
  }
 
@@ -7737,4 +7740,4 @@ function openIntegratedShop(){window.enableShop();
 }
 
 //# sourceURL=overlimit/systems/ledger.js
-</script><script type="application/octet-stream" id="packed-entry">./pack/entry.json?v=1797750924434</script><script type="application/octet-stream" id="packed-combat">./pack/combat.json?v=1797750924434</script><script type="application/octet-stream" id="packed-events">./pack/events.json?v=1797750924434</script></body></html>
+</script><script type="application/octet-stream" id="packed-entry">./pack/entry.json?v=1797751256920</script><script type="application/octet-stream" id="packed-combat">./pack/combat.json?v=1797751256920</script><script type="application/octet-stream" id="packed-events">./pack/events.json?v=1797751256920</script></body></html>
