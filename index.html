@@ -2633,16 +2633,69 @@ body.lobby-mix #integrated-shop.glass-full-page[open][aria-busy=true]{background
 
 //# sourceURL=overlimit/systems/boot.js
 </script>
-<style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}</style></head><body class="lobby-mix pc-lobby"><script>(()=>{
- const version='v0.1.0',revision='1797742744877',discord='https://discord.gg/6SWjHypDRc';
+<style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}</style></head><body class="lobby-mix pc-lobby"><script>// MQTT 3.1.1 clean session, QoS 0. Only fixed-length, non-retained heartbeats.
+function startLobbyPresence(){
+ const label=document.getElementById('online-estimate');
+ if(!label||label.dataset.started)return;
+ label.dataset.started='1';
+ const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>n.toString(16).padStart(2,'0')).join('');
+ let id=randomId();
+ try{
+  const key='overlimit-presence-'+Math.floor(Date.now()/86400000);
+  const saved=localStorage.getItem(key);
+  if(/^[a-f0-9]{20}$/.test(saved))id=saved;
+  else localStorage.setItem(key,id);
+  localStorage.removeItem('overlimit-presence-'+(Math.floor(Date.now()/86400000)-1));
+ }catch{}
+ const field=s=>[0,s.length,...new TextEncoder().encode(s)];
+ const topic=field('overlimit/benq2794/v1/'+(window.portalDevBuild?'dev':'live'));
+ const peers=new Map();
+ let socket,retry,interval,timeout,stopped=false,delay=5000;
+ function connect(){
+  const ws=socket=new WebSocket('wss://broker.emqx.io:8084/mqtt','mqtt');
+  ws.binaryType='arraybuffer';
+  const send=(type,body)=>ws.send(Uint8Array.of(type,body.length,...body));
+  const watchdog=()=>{clearTimeout(timeout);timeout=setTimeout(()=>ws.close(),65000)};
+  const beat=()=>{if(ws.readyState===1)send(48,[...topic,...new TextEncoder().encode(id)])};
+  timeout=setTimeout(()=>ws.close(),15000);
+  ws.onopen=()=>send(16,[...field('MQTT'),4,2,0,90,...field(randomId())]);
+  ws.onmessage=e=>{
+   const data=new Uint8Array(e.data);
+   if(data[0]===32&&data[3]===0)send(130,[0,1,...topic,0]);
+   else if(data[0]===144&&data[4]===0&&!interval){
+    beat();interval=setInterval(beat,20000);
+   }else if(data[0]===48&&data.length===topic.length+22&&topic.every((v,i)=>data[i+2]===v)){
+    const who=new TextDecoder().decode(data.slice(-20));
+    if(!/^[a-f0-9]{20}$/.test(who))return;
+    const now=Date.now();
+    for(const [key,t] of peers)if(now-t>70000)peers.delete(key);
+    if(who===id){watchdog();delay=5000}
+    if(peers.size<10000||who===id)peers.set(who,now);
+    if(peers.has(id))label.textContent='在線玩家 約 '+peers.size+' 人';
+   }
+  };
+  ws.onclose=()=>{
+   clearInterval(interval);interval=null;clearTimeout(timeout);peers.clear();
+   label.textContent='在線玩家 —';
+   if(!stopped){retry=setTimeout(connect,delay+Math.random()*2000);delay=Math.min(delay*2,120000)}
+  };
+ }
+ addEventListener('pagehide',()=>{stopped=true;clearTimeout(retry);socket?.close()});
+ addEventListener('pageshow',()=>{if(stopped){stopped=false;if(socket?.readyState===3)connect()}});
+ connect();
+}
+
+//# sourceURL=overlimit/systems/presence.js
+
+(()=>{
+ const version='v0.1.0',revision='1797744747591',discord='https://discord.gg/6SWjHypDRc';
  const html=`<article style="text-align:left;line-height:1.75;color:#e5eef9;font-size:16px">
  <div style="color:#a3bddb;font-size:14px;letter-spacing:2px">測試公告　${version}</div>
- <h2 style="color:#f5d89b;font-size:23px;margin:6px 0 14px">12/20 更新｜自動更新通知與背包整理</h2>
- <p><b>版本通知</b>　遊戲會定期檢查新版本。偵測到更新時，將顯示公告並於 30 秒後自動重新整理。未結算的戰鬥可能中斷。</p>
- <p><b>背包</b>　按「整理」優先顯示能穿的裝備，也能依部位、位階、品質、戰力或取得時間排序。綠色 ↑ 代表穿戴後戰力提高。</p>
- <p><b>章節掉落</b>　一般裝備以出戰角色位階為主，最多高一階，仍受關卡上限限制。空部位權重加倍，難度越高越容易提升品質和詞綴等級。連續三件超階後，下一件保證能穿。神品規則不變。</p>
- <p><b>怪物顯示修正</b>　怪物圖片載入失敗時會自動重試，等待期間以待機圖或輪廓標示位置，不必重新整理。</p>
- <p><b>裝備掉落補償</b>　更新前已有裝備存檔的玩家，登入後自動獲得 100,000 金幣。每份存檔限一次，所有角色共用。原有裝備全數保留。</p>
+ <h2 style="color:#f5d89b;font-size:23px;margin:6px 0 14px">12/20 更新｜升級選牌與戰鬥調整</h2>
+ <p><b>更新補償</b>　已有裝備存檔的玩家登入後可自動獲得 50,000 金幣與 50 超限點，每份存檔限一次。</p>
+ <p><b>升級選牌</b>　預設立即展開。想連續戰鬥，可在 ESC → 遊戲設定 → 戰鬥改為「TAB 暫存」。按 TAB 一次即可連續選牌，稍後選擇會保留牌面與次數。</p>
+ <p><b>戰鬥</b>　大招演出縮短到 1.5 秒。雷霆祭壇每秒發出三道連鎖閃電，每道傷害係數與爆裂祭壇相同。任務追蹤常駐顯示，可從戰鬥設定關閉。</p>
+ <p><b>大廳</b>　在線人數為估計值。進入大廳後透過 EMQX 公開服務傳送隨機識別碼統計連線，不傳送角色或存檔資料。</p>
  <p>歡迎參加測試！<strong style="color:#ffcf98">測試結束後會清除本次遊戲進度。</strong>測試期間，技能、裝備與經濟設定都可能調整。</p>
  <p>進度保存在目前裝置的瀏覽器。請使用同一個瀏覽器遊玩，避免清除網站資料。</p>
  <p>遇到 BUG 或有改進建議，歡迎到 Discord 群組留言。回報問題時，請盡量附上截圖和發生前的操作步驟。</p>
@@ -2672,7 +2725,7 @@ body.lobby-mix #integrated-shop.glass-full-page[open][aria-busy=true]{background
     if(screen.open)action();
    },{once:true});
   }
-  screen.enterLobby=()=>whenReady(()=>{screen.close();screen.remove()});
+  screen.enterLobby=()=>whenReady(()=>{screen.close();screen.remove();startLobbyPresence()});
   screen.openSettings=()=>whenReady(()=>window.openIntegratedSettings());
   document.body.append(screen);
   screen.showModal();
@@ -2737,12 +2790,12 @@ body.lobby-mix #integrated-shop.glass-full-page[open][aria-busy=true]{background
  window.addEventListener('pageshow',check);
  setInterval(check,30000);
  check();
-})(1797742744877);
+})(1797744747591);
 
 //# sourceURL=overlimit/systems/title.js
 </script>
 <div class="scene" aria-hidden="true"><div id="lobbyWeather"><div class="sky" id="s0"></div><div class="sky" id="s1" style="opacity:0"></div><canvas id="stars"></canvas><div class="mist far"></div><div class="mist near"></div><img class="frame" src="./assets/images/4d7d080f93a677997e630926.png"></div></div><div class="pc-shell"><header class="pc-header"><div class="pc-brand">超限者 <small>OVERLIMIT</small></div><nav class="pc-nav" aria-label="大廳功能"><button class="pc-nav-button" data-page="角色資訊"><span>角色</span></button><button class="pc-nav-button" data-page="背包"><span>背包</span></button><button class="pc-nav-button" data-page="裝備工坊"><span>強化</span></button><button class="pc-nav-button" data-page="商店"><span>商店</span></button><button class="pc-nav-button" data-page="轉蛋"><span>轉蛋</span></button></nav><div class="pc-settings" id="header-wallet" aria-label="通貨餘額"><div class="wallet" data-currency="0" title="金幣"><img src="./assets/currency-gold.png" alt=""><span>金幣</span><b>0</b></div><div class="wallet" data-currency="1" title="超限點"><img src="./assets/currency-cp.png" alt=""><span>超限點</span><b>0</b></div><div class="wallet" data-currency="2" title="娛樂幣"><img src="./assets/images/65328de83ad16609108ac92c.svg" alt=""><span>娛樂幣</span><b>0</b></div></div></header>
-<main class="pc-main"><aside class="pc-news" aria-label="公告與每日任務"><section class="pc-card"><div class="pc-card-head"><strong>最新公告</strong></div><div class="pc-card-body"><div class="pc-announcement">《超限者》刪檔測試開放</div><button class="pc-lobby-link" data-page="最新公告">查看全部公告 <span>›</span></button></div></section><section class="pc-card"><div class="pc-card-head"><strong>每日任務</strong><b id="quest-lobby-count">0 <small>/ 5</small></b></div><div class="pc-card-body"><ul class="pc-tasks" id="sunset-daily-tasks"></ul><button class="pc-lobby-link" data-page="任務與成就">查看任務與成就 <span>›</span></button></div></section></aside><section class="pc-hero" aria-label="目前角色"><div class="pc-portrait"><img id="lobby-hd-portrait" hidden class="pc-portrait-image" aria-label="目前角色高清立繪" alt="" draggable="false"></div><div class="pc-character-deck"><div class="pc-character-name" hidden><strong id="name"></strong><span id="role"></span></div><button id="account-rank" onclick="Awakening.open()">超限位階</button><div class="pc-roster" id="charstrip" aria-label="切換角色"></div></div></section><aside class="pc-events" aria-label="活動與娛樂城"><button class="pc-event fate" data-page="活動關卡"><img class="pc-event-art" alt="" aria-hidden="true" src="./assets/images/16ecfaf384e37d003b8de454.png"><span class="pc-event-copy"><small>特別挑戰</small><strong>活動關卡</strong><span>特別挑戰 · 限時開放</span></span></button><button class="pc-event casino" data-page="娛樂城" style="--art:url('./assets/images/bb094592bb1356fb5e592b80.webp')"><span class="pc-event-copy"><small>休閒娛樂</small><strong>超限娛樂城</strong><span>休閒玩法與獎勵</span></span></button></aside><div class="pc-bgm" aria-label="背景音樂"><div class="pc-music-copy"><span class="pc-music-title"><span class="bgm-track-cn">世界盡頭的約定</span><span class="bgm-track-en">Promise at World's End</span></span><span id="spectrum-state">BGM</span></div><canvas id="bgm-spectrum" aria-hidden="true"></canvas></div><div class="pc-strike"><button class="pc-launch" data-page="冒險出擊"><img class="navicon" src="./assets/images/5672bdf3151720038383b947.png" alt=""><span>冒險出擊</span><i aria-hidden="true">»</i></button></div></main></div>
+<main class="pc-main"><aside class="pc-news" aria-label="公告與每日任務"><section class="pc-card"><div class="pc-card-head"><strong>最新公告</strong><span id="online-estimate" style="font-size:13px;color:#a6ebce;white-space:nowrap" title="依最近 70 秒的在線瀏覽器估算，連線中斷時不顯示人數">在線玩家 —</span></div><div class="pc-card-body"><div class="pc-announcement">《超限者》刪檔測試開放</div><button class="pc-lobby-link" data-page="最新公告">查看全部公告 <span>›</span></button></div></section><section class="pc-card"><div class="pc-card-head"><strong>每日任務</strong><b id="quest-lobby-count">0 <small>/ 5</small></b></div><div class="pc-card-body"><ul class="pc-tasks" id="sunset-daily-tasks"></ul><button class="pc-lobby-link" data-page="任務與成就">查看任務與成就 <span>›</span></button></div></section></aside><section class="pc-hero" aria-label="目前角色"><div class="pc-portrait"><img id="lobby-hd-portrait" hidden class="pc-portrait-image" aria-label="目前角色高清立繪" alt="" draggable="false"></div><div class="pc-character-deck"><div class="pc-character-name" hidden><strong id="name"></strong><span id="role"></span></div><button id="account-rank" onclick="Awakening.open()">超限位階</button><div class="pc-roster" id="charstrip" aria-label="切換角色"></div></div></section><aside class="pc-events" aria-label="活動與娛樂城"><button class="pc-event fate" data-page="活動關卡"><img class="pc-event-art" alt="" aria-hidden="true" src="./assets/images/16ecfaf384e37d003b8de454.png"><span class="pc-event-copy"><small>特別挑戰</small><strong>活動關卡</strong><span>特別挑戰 · 限時開放</span></span></button><button class="pc-event casino" data-page="娛樂城" style="--art:url('./assets/images/bb094592bb1356fb5e592b80.webp')"><span class="pc-event-copy"><small>休閒娛樂</small><strong>超限娛樂城</strong><span>休閒玩法與獎勵</span></span></button></aside><div class="pc-bgm" aria-label="背景音樂"><div class="pc-music-copy"><span class="pc-music-title"><span class="bgm-track-cn">世界盡頭的約定</span><span class="bgm-track-en">Promise at World's End</span></span><span id="spectrum-state">BGM</span></div><canvas id="bgm-spectrum" aria-hidden="true"></canvas></div><div class="pc-strike"><button class="pc-launch" data-page="冒險出擊"><img class="navicon" src="./assets/images/5672bdf3151720038383b947.png" alt=""><span>冒險出擊</span><i aria-hidden="true">»</i></button></div></main></div>
 
 
 
@@ -4910,47 +4963,113 @@ return {tasks,challengeGroups,ranks,challengeRules};
 
 //# sourceURL=overlimit/systems/windows.js
 </script>
-<script id="integrated-settings">(()=>{const subscribers=new Set();const host=document.createElement("div");host.id="integrated-settings-host";document.body.append(host);const root=host.attachShadow({mode:"open"});root.innerHTML="<style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}*{box-sizing:border-box}dialog{padding:0;border:1px solid #8798ac;border-radius:20px;corner-shape:squircle;width:min(680px,94vw);max-height:94vh;background:linear-gradient(145deg,#dae2eb,#b9cadc);color:inherit;box-shadow:0 20px 60px #0006}dialog::backdrop{background:#0004;backdrop-filter:blur(5px)}header,footer{display:flex;align-items:center;justify-content:space-between;padding:16px 24px}header{background:linear-gradient(#465970,#1d3146);color:#f1f5fa}header strong{font-size:22px;letter-spacing:.1em}main{padding:8px 26px 16px}h2{font-size:16px;color:#68430b;margin:18px 0 5px}label,summary{display:flex;align-items:center;justify-content:space-between;min-height:36px;border-bottom:1px solid #8798ac55;gap:12px}button{font:inherit;color:inherit;background:linear-gradient(#eff3f6,#a4b5c9);border:1px solid #8798ac;border-radius:10px;corner-shape:squircle;padding:7px 16px;cursor:pointer}header button{padding:3px 12px}output{display:inline-block;width:48px;text-align:right;font-variant-numeric:tabular-nums}footer{border-top:1px solid #8798ac}details p{font-size:13px;line-height:1.8}small{color:#41566e}#fps{position:fixed;top:12px;right:16px;color:white}dialog{width:min(480px,94vw);max-height:94vh;overflow:hidden}dialog[open]{display:flex;flex-direction:column}header,footer{flex:none;padding:10px 16px}header strong{font-size:20px}main{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding:5px 16px 10px;background:color-mix(in srgb,#d2deea calc(var(--brightness,1)*100%),#000)}h2{margin:10px 0 3px;font-size:15px}label,summary{min-height:34px}output{width:44px}input:focus:not(:focus-visible){outline:none}footer button{padding:6px 12px}details p{margin:6px 0}small{font-size:11px}dialog::backdrop{background:rgba(0,0,0,.25)}\nselect{font:inherit;color:inherit;width:100px;padding:3px 8px;background:#e3ebf3;border:1px solid #8798ac;border-radius:8px;corner-shape:squircle} @media(max-height:800px){label,summary{min-height:30px}h2{margin:7px 0 2px}}\n .setting-tabs{display:flex;gap:4px;padding:9px 12px;flex:none;border-bottom:1px solid #8798ac}.setting-tabs button{flex:1;padding:6px 2px;font-size:13px}.setting-tabs button[aria-pressed=true]{background:#304d68;color:white}dialog[open]{height:min(650px,94vh)}main{flex:1}.range{display:flex;align-items:center;gap:5px}.range output{width:52px}footer:before{content:none}label button{min-width:80px;padding:3px 8px}#fps{z-index:2}main{background:#d2deea;background:color-mix(in srgb,#d2deea calc(65% + var(--brightness,1)*35%),#000);color:#14283c}main h2{color:#533500}main small{color:#243b50}footer small{max-width:155px;overflow-wrap:anywhere}dialog::backdrop{background:rgba(0,0,0,.35)}@supports(backdrop-filter:blur(5px)){dialog::backdrop{background:rgba(0,0,0,.25)}}#fps{pointer-events:none}dialog[open] header{position:relative}\n:host{font:15px Microsoft JhengHei,sans-serif;color:#20364c}dialog{margin:auto}#fps{z-index:99999;background:transparent;color:#66ff69!important;text-shadow:0 1px 3px #000;font:700 14px monospace;padding:3px 8px}#fps[hidden]{display:none}</style><dialog id=\"panel\"><header><strong>遊戲設定</strong><button data-close aria-label=\"關閉\">×</button></header><main id=\"rows\"></main><footer><small>設定已保存</small><button data-reset>恢復預設值</button><button data-close>關閉</button></footer></dialog>";
+<script id="integrated-settings">(()=>{const subscribers=new Set();const host=document.createElement("div");host.id="integrated-settings-host";document.body.append(host);const root=host.attachShadow({mode:"open"});root.innerHTML="<style>*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}*{box-sizing:border-box}dialog{padding:0;border:1px solid #8798ac;border-radius:20px;corner-shape:squircle;width:min(680px,94vw);max-height:94vh;background:linear-gradient(145deg,#dae2eb,#b9cadc);color:inherit;box-shadow:0 20px 60px #0006}dialog::backdrop{background:#0004;backdrop-filter:blur(5px)}header,footer{display:flex;align-items:center;justify-content:space-between;padding:16px 24px}header{background:linear-gradient(#465970,#1d3146);color:#f1f5fa}header strong{font-size:22px;letter-spacing:.1em}main{padding:8px 26px 16px}h2{font-size:16px;color:#68430b;margin:18px 0 5px}label,summary{display:flex;align-items:center;justify-content:space-between;min-height:36px;border-bottom:1px solid #8798ac55;gap:12px}button{font:inherit;color:inherit;background:linear-gradient(#eff3f6,#a4b5c9);border:1px solid #8798ac;border-radius:10px;corner-shape:squircle;padding:7px 16px;cursor:pointer}header button{padding:3px 12px}output{display:inline-block;width:48px;text-align:right;font-variant-numeric:tabular-nums}footer{border-top:1px solid #8798ac}details p{font-size:13px;line-height:1.8}small{color:#41566e}#fps{position:fixed;top:12px;right:16px;color:white}dialog{width:min(480px,94vw);max-height:94vh;overflow:hidden}dialog[open]{display:flex;flex-direction:column}header,footer{flex:none;padding:10px 16px}header strong{font-size:20px}main{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding:5px 16px 10px;background:color-mix(in srgb,#d2deea calc(var(--brightness,1)*100%),#000)}h2{margin:10px 0 3px;font-size:15px}label,summary{min-height:34px}output{width:44px}input:focus:not(:focus-visible){outline:none}footer button{padding:6px 12px}details p{margin:6px 0}small{font-size:11px}dialog::backdrop{background:rgba(0,0,0,.25)}\nselect{font:inherit;color:inherit;width:100px;padding:3px 8px;background:#e3ebf3;border:1px solid #8798ac;border-radius:8px;corner-shape:squircle} @media(max-height:800px){label,summary{min-height:30px}h2{margin:7px 0 2px}}\n .setting-tabs{display:flex;gap:4px;padding:9px 12px;flex:none;border-bottom:1px solid #8798ac}.setting-tabs button{flex:1;padding:6px 2px;font-size:13px}.setting-tabs button[aria-pressed=true]{background:#304d68;color:white}dialog[open]{height:min(650px,94vh)}main{flex:1}.range{display:flex;align-items:center;gap:5px}.range output{width:52px}footer:before{content:none}label button{min-width:80px;padding:3px 8px}#fps{z-index:2}main{background:#d2deea;background:color-mix(in srgb,#d2deea calc(65% + var(--brightness,1)*35%),#000);color:#14283c}main h2{color:#533500}main small{color:#243b50}footer small{max-width:155px;overflow-wrap:anywhere}dialog::backdrop{background:rgba(0,0,0,.35)}@supports(backdrop-filter:blur(5px)){dialog::backdrop{background:rgba(0,0,0,.25)}}#fps{pointer-events:none}dialog[open] header{position:relative}\n:host{font:15px Microsoft JhengHei,sans-serif;color:#20364c}dialog{margin:auto}#fps{z-index:99999;background:transparent;color:#66ff69!important;text-shadow:0 1px 3px #000;font:700 14px monospace;padding:3px 8px}#fps[hidden]{display:none} :host(#integrated-settings-host) #panel#panel#panel{background:rgba(10,25,45,.90)!important;color:#f1f5ff!important;border:1px solid #b09458!important;overflow:hidden!important} #panel#panel#panel::backdrop{background:#02091366!important;backdrop-filter:none} #panel#panel#panel :is(header,footer,main,nav){background:transparent!important} #panel#panel#panel :is(header,footer,nav){flex:none} #panel#panel#panel main{overflow-y:auto!important;padding:0 22px 18px} #panel#panel#panel label{border:none!important;min-height:39px;justify-content:space-between} #panel#panel#panel h2{color:#f2ce85!important;margin:20px 0 5px!important} #panel#panel#panel :is(button,select,kbd,option){color:#fff!important;background:#203953!important;border:1px solid #617690!important} #panel#panel#panel :is(button:hover,[aria-pressed=true]){background:#365477!important;border-color:#dcb774!important} #panel#panel#panel :is([data-bind],kbd){margin-left:auto;width:auto!important;min-width:36px!important;min-height:28px!important;padding:4px 10px!important;text-align:center;border-radius:6px!important;font:600 14px system-ui!important;box-shadow:0 2px #091522} #panel#panel#panel kbd{background:#414955!important;color:#d1d7e0!important} #panel#panel#panel small{color:#c2d1e4!important} #panel#panel#panel select{width:128px} </style><dialog id=\"panel\"><header><strong>遊戲設定</strong><button data-close aria-label=\"關閉\">×</button></header><main id=\"rows\"></main><footer><small>設定已保存</small><button data-reset>恢復預設值</button><button data-close>關閉</button></footer></dialog>";
 
-const groups=[['音效',[
-['mute','全部靜音',false],['master','主音量',50],['music','背景音樂',50],['sfx','戰鬥音效',50],['skillCast','技能施放',100],['ultimateSound','超限技',100],['combatHit','戰鬥命中',100],['uiSound','介面音效',50],['monsterSound','怪物音效',50],['lootSound','掉落音效',50],['lootStyle','掉落音效風格','一般版',['一般版','迷因版','關閉']],['backgroundMute','背景時靜音',false]]],['畫面',[
-['fullscreen','全螢幕模式',false],['fps','顯示 FPS',true],['fpsLimit','幀率上限','60',['30','60','120','144','240','無限制']],['view','鏡頭視野',100,100,150],['wheel','滾輪調整視野',true],['shadows','角色與怪物影子',true],['resolution','渲染解析度',100,50],['dynamic','動態背景',true],['brightness','介面亮度',100,10],['battleBrightness','戰鬥背景亮度',100,30],['effectQuality','技能特效品質','高',['低','中','高']],['effectOpacity','技能特效透明度',100,10],['sceneQuality','場景特效','高',['低','中','高']],['deathEffect','怪物死亡特效',true],['trail','足跡特效',true],['wing','背飾動畫',true],['pet','寵物顯示',true],['ultimate','大招演出','完整',['完整','簡化']]]],['戰鬥',[
-['autoAttack','自動普通攻擊',false],['resonance','超限位階特效',true],['ultMode','大招施放方式','手動',['手動','自動']],['normalSize','普通傷害字體大小',60,30],['critSize','暴擊傷害字體大小',70,30],['opacity','傷害字體透明度',100,20],['skillFx','技能特效強度',100,10],['basicFx','普攻特效強度',100,10],['hitFx','打擊特效強度',100,10],['damage','顯示傷害數字',false],['critical','暴擊傷害數字',false],['hp','顯示普通怪物血條',false],['hitFlash','怪物受擊閃光',true],['lowHP','低生命警示',true],['lootName','掉落物名稱',true],['lootBeam','掉落物光柱',true],['questHUD','成就追蹤 HUD',true],['timer','戰鬥計時器',true]]],['便利',[
-['skipGacha','跳過轉蛋動畫',false],['tooltipDelay','滑鼠懸浮提示延遲',150,0,500,'ms'],['rareNotice','稀有裝備掉落通知',true],['achievementNotice','成就達成通知',true],['autoPause','切換視窗時自動暫停',true]]],['操作',[]]];
+const headings={"mute":"總音量","music":"音樂與介面","sfx":"戰鬥音效","lootSound":"掉落音效","fullscreen":"顯示與效能","view":"鏡頭與亮度","effectQuality":"視覺特效","autoAttack":"戰鬥行為","pickMode":"升級選牌","damage":"傷害數字","hp":"戰鬥提示","skipGacha":"介面與動畫","rareNotice":"通知","autoPause":"自動暫停"};
+const groups=[["音效",[["mute","全部靜音",false],
+["master","主音量",50],
+["backgroundMute","背景時靜音",false],
+["music","背景音樂",50],
+["uiSound","介面音效",50],
+["sfx","戰鬥音效",50],
+["skillCast","技能施放",100],
+["ultimateSound","超限技",100],
+["combatHit","戰鬥命中",100],
+["monsterSound","怪物音效",50],
+["lootSound","掉落音效",50],
+["lootStyle","掉落音效風格","一般版",["一般版","迷因版","關閉"]]]],
+["畫面",[["fullscreen","全螢幕模式",false],
+["fps","顯示 FPS",true],
+["fpsLimit","幀率上限","60",["30","60","120","144","240","無限制"]],
+["resolution","渲染解析度",100,50],
+["dynamic","動態背景",true],
+["view","鏡頭視野",100,100,150],
+["wheel","滾輪調整視野",true],
+["brightness","介面亮度",100,10],
+["battleBrightness","戰鬥背景亮度",100,30],
+["effectQuality","技能特效品質","高",["低","中","高"]],
+["effectOpacity","技能特效透明度",100,10],
+["skillFx","技能特效強度",100,10],
+["basicFx","普攻特效強度",100,10],
+["hitFx","打擊特效強度",100,10],
+["sceneQuality","場景特效","高",["低","中","高"]],
+["shadows","角色與怪物影子",true],
+["deathEffect","怪物死亡特效",true],
+["trail","足跡特效",true],
+["wing","背飾動畫",true],
+["pet","寵物顯示",true],
+["ultimate","大招演出","完整",["完整","簡化"]]]],
+["戰鬥",[["autoAttack","自動普通攻擊",false],
+["ultMode","大招施放方式","手動",["手動","自動"]],
+["pickMode","升級選牌","立即展開",["立即展開","TAB 暫存"]],
+["damage","顯示傷害數字",false],
+["critical","暴擊傷害數字",false],
+["normalSize","普通傷害字體大小",60,30],
+["critSize","暴擊傷害字體大小",70,30],
+["opacity","傷害字體透明度",100,20],
+["hp","顯示普通怪物血條",false],
+["hitFlash","怪物受擊閃光",true],
+["lowHP","低生命警示",true],
+["resonance","超限位階特效",true],
+["lootName","掉落物名稱",true],
+["lootBeam","掉落物光柱",true],
+["questHUD","任務追蹤 HUD",true],
+["timer","戰鬥計時器",true]]],
+["便利",[["skipGacha","跳過轉蛋動畫",false],
+["tooltipDelay","滑鼠懸浮提示延遲",150,0,500,"ms"],
+["rareNotice","稀有裝備掉落通知",true],
+["achievementNotice","成就達成通知",true],
+["autoPause","切換視窗時自動暫停",true]]],
+["操作",[]]];
 const defs=Object.fromEntries(groups.flatMap(g=>g[1].map(x=>[x[0],x[2]])));const defaultKeys={up:'W',down:'S',left:'A',right:'D',ultimate:'F',dash:'SPACE',parry:'G',card1:'1',card2:'2',card3:'3'};const keyNames={up:'向上移動',down:'向下移動',left:'向左移動',right:'向右移動',ultimate:'大招',dash:'短位移',parry:'振刀（滑鼠側鍵亦可）',card1:'強化卡牌 1',card2:'強化卡牌 2',card3:'強化卡牌 3'};const STORAGE='overlimit-settings-preview', VERSION=1;
 let state={...defs},keys={...defaultKeys};
 const validKey=v=>typeof v==='string'&&/^(?:[A-Z0-9]|F(?:[1-9]|1[0-2])|ARROW(?:UP|DOWN|LEFT|RIGHT)|SPACE|ENTER|BACKSPACE|DELETE|HOME|END|PAGEUP|PAGEDOWN|INSERT)$/.test(v);
+function context(k){return k.startsWith('card')?'card':'battle'}
+function keyLabel(v){return v==='SPACE'?'Space':v}
 function normalize(saved){const next={...defs}, nk={...defaultKeys};if(!saved||typeof saved!=='object'||Array.isArray(saved))return {state:next,keys:nk};for(const [,items] of groups)for(const [k,n,v,min=0,max=100] of items){const x=saved[k];if(typeof v==='boolean'?typeof x==='boolean':typeof v==='string'?min.includes(x):Number.isInteger(x)&&x>=min&&x<=max)next[k]=x}const proposed=Object.fromEntries(Object.keys(nk).map(k=>[k,validKey(saved.keys?.[k])?saved.keys[k]:nk[k]]));for(const action of ['dash','parry']){
  if(validKey(saved.keys?.[action]))continue;
  const taken=new Set(Object.entries(proposed).filter(([k])=>k!==action).map(([,v])=>v));
  if(taken.has(proposed[action]))proposed[action]=['G','SPACE','V','H','B','C','X','Z','J','K','L'].find(v=>!taken.has(v));
-}if(new Set(Object.values(proposed)).size===Object.keys(nk).length)Object.assign(nk,proposed);return {state:next,keys:nk}}
+}if(new Set(Object.entries(proposed).map(([a,v])=>context(a)+v)).size===Object.keys(nk).length)Object.assign(nk,proposed);return {state:next,keys:nk}}
 let loadError='';try{({state,keys}=normalize(JSON.parse(top.GameModules.storage.getItem(STORAGE)||'{}')))}catch{loadError='設定讀取失敗，使用預設值'}state.fullscreen=!!document.fullscreenElement;
 const panel=root.getElementById('panel'),rows=root.getElementById('rows');let active=0;const nav=document.createElement('nav');nav.className='setting-tabs';panel.insertBefore(nav,rows);let talentSwitch=null;
+panel.style.setProperty('--tw-panel','rgba(10,25,45,.90)');
+panel.style.setProperty('background','rgba(10,25,45,.90)','important');
+panel.style.setProperty('border-color','#b09458','important');
 function bindTalentSwitch(control){
  talentSwitch=control;
  return ()=>{if(talentSwitch===control)talentSwitch=null}
 }
-function render(){nav.innerHTML=groups.map(([n],i)=>`<button data-tab="${i}" aria-pressed="${i===active}">${n}</button>`).join('');const [title,items]=groups[active];rows.innerHTML=items.map(([k,n,v,min=0,max=100,unit='%'])=>`<label>${n}${typeof v==='string'?`<select aria-label="${n}" data-key="${k}">${min.map(q=>`<option ${state[k]===q?'selected':''}>${q}</option>`).join('')}</select>`:typeof v==='boolean'?`<input aria-label="${n}" type="checkbox" class="game-switch" data-key="${k}" ${state[k]?'checked':''}>`:`<span class="range"><input aria-label="${n}" type="range" min="${min}" max="${max}" data-key="${k}" data-unit="${unit}" value="${state[k]}"><output>${state[k]}${unit}</output></span>`}</label>`).join('');if(talentSwitch&&items.some(([key])=>key==='autoAttack')){
+function render(){nav.innerHTML=groups.map(([n],i)=>`<button data-tab="${i}" aria-pressed="${i===active}">${n}</button>`).join('');const [title,items]=groups[active];rows.innerHTML=items.map(([k,n,v,min=0,max=100,unit='%'])=>`${headings[k]?`<h2>${headings[k]}</h2>`:''}<label>${n}${typeof v==='string'?`<select aria-label="${n}" data-key="${k}">${min.map(q=>`<option ${state[k]===q?'selected':''}>${q}</option>`).join('')}</select>`:typeof v==='boolean'?`<input aria-label="${n}" type="checkbox" class="game-switch" data-key="${k}" ${state[k]?'checked':''}>`:`<span class="range"><input aria-label="${n}" type="range" min="${min}" max="${max}" data-key="${k}" data-unit="${unit}" value="${state[k]}"><output>${state[k]}${unit}</output></span>`}</label>`).join('');if(talentSwitch&&items.some(([key])=>key==='autoAttack')){
  const label=document.createElement('label'),input=document.createElement('input');
  input.type='checkbox';input.className='game-switch';input.checked=talentSwitch.read();
- input.setAttribute('aria-label','自動選擇');input.onchange=()=>talentSwitch?.set(input.checked);
- label.append('自動選擇（本局加護）',input);rows.querySelector('[data-key="autoAttack"]').closest('label').after(label);
+ input.setAttribute('aria-label','自動代選');input.onchange=()=>talentSwitch?.set(input.checked);
+ label.append('自動代選（本局加護）',input);rows.querySelector('[data-key="pickMode"]').closest('label').after(label);
  }
- if(active===4){for(const k in keys){const row=document.createElement('label');row.textContent=keyNames[k];const b=document.createElement('button');b.dataset.bind=k;b.textContent=keys[k];row.append(b);rows.append(row)}rows.insertAdjacentHTML('beforeend','<label>關閉視窗 <span>ESC</span></label><small>點擊按鍵後輸入新按鍵；ESC 取消。</small>')}rows.scrollTop=0;apply(false)}
+ if(active===4){
+  for(const k in keys){
+   const heading={up:'移動',ultimate:'戰鬥',card1:'選牌'}[k];
+   if(heading)rows.insertAdjacentHTML('beforeend','<h2>'+heading+'</h2>');
+   const row=document.createElement('label'),b=document.createElement('button');
+   row.textContent=keyNames[k];b.dataset.bind=k;b.textContent=keyLabel(keys[k]);
+   row.append(b);rows.append(row);
+  }
+  rows.insertAdjacentHTML('beforeend','<h2>固定快捷鍵</h2><label>開啟待選卡牌 <kbd>TAB</kbd></label><label>選單／關閉視窗 <kbd>ESC</kbd></label><small>點擊鍵帽即可改鍵，按 ESC 取消。</small>');
+ }
+ rows.scrollTop=0;apply(false)}
 const status=document.createElement('small');status.setAttribute('role','status');status.setAttribute('aria-live','polite');panel.querySelector('footer small').replaceWith(status);status.textContent=loadError||'設定已保存';
 let binding=null, fullscreenBusy=false;
 
 let previousDynamic;function applyLobby(){if(window.OverlimitSettings&&previousDynamic!==state.dynamic){previousDynamic=state.dynamic;document.dispatchEvent(new Event('lobby-activity'))}const a=document.getElementById('lobby-bgm');if(a){a.volume=state.master*state.music/10000;a.muted=state.mute||(state.backgroundMute&&document.hidden)}const r=document.documentElement;r.style.setProperty('--ui-brightness-level',state.brightness+'%');document.getElementById('ui-brightness-value').value=state.brightness+'%';document.getElementById('ui-brightness-minus').disabled=state.brightness<=10;document.getElementById('ui-brightness-plus').disabled=state.brightness>=100;const dark=state.brightness<=50;for(const [k,v] of Object.entries(dark?{ink:'#f1f5fa',muted:'#dce7f3',emphasis:'#ffffff',legend:'#f4d49a',danger:'#ffc2bb',good:'#b1ecc8'}:{ink:'#20364c',muted:'#41566e',emphasis:'#182e45',legend:'#68430b',danger:'#942929',good:'#22623c'}))r.style.setProperty('--ui-'+k,v);}
 function notice(t){status.textContent=t||'設定已保存'}
-function cancelBinding(){if(binding){binding.textContent=keys[binding.dataset.bind];binding=null}}
+function cancelBinding(){if(binding){binding.textContent=keyLabel(keys[binding.dataset.bind]);binding=null}}
 function apply(save=true){applyLobby();publish();panel.style.setProperty('--brightness',state.brightness/100);if(save)try{top.GameModules.storage.setItem(STORAGE,JSON.stringify({...state,fullscreen:false,keys,version:VERSION}));if(status.textContent==='設定保存失敗')notice()}catch{notice('設定保存失敗')}}
 function syncFullscreen(){state.fullscreen=!!document.fullscreenElement;const i=rows.querySelector('[data-key="fullscreen"]');if(i){i.checked=state.fullscreen;i.disabled=fullscreenBusy}}
 async function changeFullscreen(want){if(fullscreenBusy)return;fullscreenBusy=true;syncFullscreen();try{if(want&&!document.fullscreenElement){if(!document.documentElement.requestFullscreen)throw Error();await document.documentElement.requestFullscreen()}else if(!want&&document.fullscreenElement)await document.exitFullscreen()}catch{notice('無法切換全螢幕')}finally{fullscreenBusy=false;syncFullscreen();apply()}}
 nav.onclick=e=>{if(e.target.dataset.tab!==undefined){cancelBinding();active=+e.target.dataset.tab;render();syncFullscreen()}};
 rows.onchange=e=>{if(e.target.tagName==='SELECT'&&state[e.target.dataset.key]!==e.target.value)rows.oninput(e)};rows.oninput=e=>{const i=e.target,k=i.dataset.key;if(!Object.hasOwn(defs,k))return;if(k==='fullscreen'){changeFullscreen(i.checked);return}state[k]=i.type==='checkbox'?i.checked:i.tagName==='SELECT'?i.value:+i.value;if(i.type==='range')i.nextElementSibling.value=i.value+i.dataset.unit;apply()};
-rows.onclick=e=>{if(e.target.dataset.bind){cancelBinding();binding=e.target;binding.textContent='請按鍵';notice('ESC 取消')}};
-document.addEventListener('keydown',e=>{if(!binding||!panel.open||active!==4)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(e.key==='Escape'){cancelBinding();notice();return}const k=binding.dataset.bind,v=e.key===' '?'SPACE':e.key.toUpperCase();if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!validKey(v)){notice('此按鍵不可使用');return}if(Object.entries(keys).some(([a,b])=>a!==k&&b===v)){notice('按鍵已被使用');return}keys[k]=v;cancelBinding();notice();apply()},true);
+rows.onclick=e=>{if(e.target.dataset.bind){cancelBinding();binding=e.target;binding.textContent='按下新按鍵…';notice()}};
+document.addEventListener('keydown',e=>{if(!binding||!panel.open||active!==4)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(e.key==='Escape'){cancelBinding();notice();return}const k=binding.dataset.bind,v=e.key===' '?'SPACE':e.key.toUpperCase();if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!validKey(v)){notice('此按鍵不可使用');return}const clash=Object.keys(keys).find(a=>a!==k&&context(a)===context(k)&&keys[a]===v);if(clash){binding.textContent='衝突：'+keyNames[clash];return}keys[k]=v;cancelBinding();notice();apply()},true);
 panel.addEventListener('close',cancelBinding);panel.addEventListener('cancel',cancelBinding);window.addEventListener('blur',cancelBinding);document.addEventListener('visibilitychange',()=>{cancelBinding();});
 function reset(){talentSwitch?.set(false);cancelBinding();state={...defs};keys={...defaultKeys};notice();render();syncFullscreen();apply();if(document.fullscreenElement)changeFullscreen(false)}
 document.addEventListener('fullscreenchange',syncFullscreen);window.addEventListener('storage',e=>{if(e.key!==GameModules.storage.keyOf(STORAGE)&&e.key!==null)return;try{cancelBinding();({state,keys}=normalize(JSON.parse(e.newValue||'{}')));state.fullscreen=!!document.fullscreenElement;const scroll=rows.scrollTop;render();rows.scrollTop=scroll;syncFullscreen();notice()}catch{notice('外部設定讀取失敗')}});render();syncFullscreen();
@@ -7114,6 +7233,13 @@ window.openLobbyArcade=(name,button)=>{
     state.delta.gold+=100000;
     b.gearGold20261220=true;
    });
+   if(!saved.pickUpdate20261220)edit((b,state,w)=>{
+    if(b.pickUpdate20261220)return false;
+    for(const [k,amount] of [['gold',50000],['cp',50]]){
+     if(!Number.isSafeInteger(w[k]+amount)||!Number.isSafeInteger(state.delta[k]+amount))return false;
+    }
+    state.delta.gold+=50000;state.delta.cp+=50;b.pickUpdate20261220=true;
+   });
    let changed=!!saved.counts?.[7];
    for(const st of saved.gear)for(const g of [...st.bag,...st.equipped])if(stripRetiredGear(g))changed=true;
    if(changed&&!edit(b=>{b.gear=saved.gear}))throw Error('裝備存檔更新失敗');
@@ -7125,7 +7251,7 @@ window.openLobbyArcade=(name,button)=>{
    if(!c||!Number.isInteger(c.id))continue;
    const card=zodiacInventory()[c.id];if(card){card.mods=c.mods||card.mods;if(saved.cardsV2)card.count++;else card.count=Math.max(1,card.count)}
   }
-  if(!edit(b=>{b.equipmentV2=true;b.gearGold20261220=true;b.gear=all;if(window.zodiacCards)b.cardsV2=window.zodiacCards}))throw Error('裝備存檔更新失敗');
+  if(!edit(b=>{b.equipmentV2=true;b.pickUpdate20261220=true;b.gearGold20261220=true;b.gear=all;if(window.zodiacCards)b.cardsV2=window.zodiacCards}))throw Error('裝備存檔更新失敗');
   renderGear.state=all
  }
 
@@ -7521,4 +7647,4 @@ function openIntegratedShop(){window.enableShop();
 }
 
 //# sourceURL=overlimit/systems/ledger.js
-</script><script type="application/octet-stream" id="packed-entry">./pack/entry.json?v=1797742744877</script><script type="application/octet-stream" id="packed-combat">./pack/combat.json?v=1797742744877</script><script type="application/octet-stream" id="packed-events">./pack/events.json?v=1797742744877</script></body></html>
+</script><script type="application/octet-stream" id="packed-entry">./pack/entry.json?v=1797744747591</script><script type="application/octet-stream" id="packed-combat">./pack/combat.json?v=1797744747591</script><script type="application/octet-stream" id="packed-events">./pack/events.json?v=1797744747591</script></body></html>
